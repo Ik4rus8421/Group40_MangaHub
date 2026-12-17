@@ -1,0 +1,22 @@
+# Binaries
+*.exe
+*.out
+/bin/
+/dist/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment
+.env
+configs/.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
