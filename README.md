@@ -85,7 +85,7 @@ Three independent processes must be started. Open three terminals at the project
 All values can be overridden with environment variables (see configs/.env.example):
 
 | Variable        | Default           | Purpose                       |
-|
+|-----------------|-------------------|-------------------------------|
 | HTTP_PORT       | 8080              | Gin REST + WebSocket          |
 | TCP_PORT        | 9090              | TCP progress synchronization  |
 | UDP_PORT        | 9091              | UDP new-chapter notifications |
