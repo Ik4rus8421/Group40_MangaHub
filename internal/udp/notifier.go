@@ -15,7 +15,7 @@ type NewChapterEvent struct {
 
 type Notifier struct {
 	mu          sync.RWMutex
-	subscribers map[string]*net.UDPAddr // key: "userID:mangaID" hoặc "userID:*"
+	subscribers map[string]*net.UDPAddr // key: "userID:mangaID" or "userID:*"
 }
 
 func NewNotifier() *Notifier {
@@ -61,8 +61,8 @@ func keyFor(userID int64, mangaID string) string {
 	return mangaID
 }
 
-// BroadcastNewChapter gửi thông báo đến tất cả subscriber đang theo dõi mangaID
-// hoặc subscriber đăng ký nhận tất cả ("all").
+// BroadcastNewChapter sends notifications to all subscribers watching mangaID
+// or subscribers registered to receive all notifications ("all").
 func (n *Notifier) BroadcastNewChapter(mangaID string, chapter int32, conn *net.UDPConn) {
 	event := NewChapterEvent{
 		Type:    "new_chapter",

@@ -23,7 +23,7 @@ func InitCatalogDB(dbPath string, seedPath string) (*CatalogDB, error) {
 		return nil, err
 	}
 
-	// Tạo schema
+	// Create schema
 	schema := `
 	CREATE TABLE IF NOT EXISTS manga (
 		id TEXT PRIMARY KEY,
@@ -39,13 +39,13 @@ func InitCatalogDB(dbPath string, seedPath string) (*CatalogDB, error) {
 		return nil, err
 	}
 
-	// Kiểm tra xem bảng có dữ liệu chưa
+	// Check whether the table already contains data
 	var count int
 	if err := db.QueryRow("SELECT COUNT(*) FROM manga").Scan(&count); err != nil {
 		return nil, err
 	}
 
-	// Nếu trống, seed dữ liệu từ file JSON
+	// If empty, seed data from the JSON file
 	if count == 0 && seedPath != "" {
 		if err := seedCatalogDB(db, seedPath); err != nil {
 			return nil, err

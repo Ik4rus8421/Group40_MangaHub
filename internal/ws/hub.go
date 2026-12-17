@@ -69,7 +69,7 @@ func (h *Hub) JoinRoom(c *Client, room string) {
 	if c.Room == room {
 		return
 	}
-	// Rời phòng cũ
+	// Leave the previous room
 	if c.Room != "" && h.rooms[c.Room] != nil {
 		delete(h.rooms[c.Room], c)
 		if len(h.rooms[c.Room]) == 0 {
@@ -96,7 +96,7 @@ func (h *Hub) BroadcastToRoom(room string, msg ChatMessage) {
 		select {
 		case c.Send <- payload:
 		default:
-			// Client chậm, bỏ qua
+			// Client is slow, skip
 		}
 	}
 }
