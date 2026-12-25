@@ -129,6 +129,7 @@ func (a *App) registerRoutes(r *gin.Engine) {
 	r.POST("/api/auth/register", a.handleRegister)
 	r.POST("/api/auth/login", a.handleLogin)
 	r.GET("/api/health", a.handleHealth)
+	r.Static("/web", "./web")
 
 	authGroup := r.Group("/api", a.authMiddleware())
 	{
