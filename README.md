@@ -86,7 +86,7 @@ get token:
 curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d "{\"username\":\"alice\",\"password\":\"123\"}"
 
 notify using token
-
+curl -X POST http://localhost:8080/api/admin/manga/one-piece/release -H "Authorization: Bearer TOKEN_HERE" -H "Content-Type: application/json" -d "{\"total_chapters\":1101}"
 
 ## 4. Ports and Configuration
 
