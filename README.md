@@ -104,7 +104,6 @@ All values can be overridden with environment variables (see configs/.env.exampl
 | BACKEND_DB_PATH | ./data/backend.db | Users & library SQLite        |
 | CATALOG_DB_PATH | ./data/catalog.db | Manga catalog SQLite          |
 | JWT_SECRET      | secret_key        | JWT signing key (demo value)  |
-| REDIS_ADDR      | localhost:6379    | Optional Redis cache          |
 
 Example (Windows CMD):
 
