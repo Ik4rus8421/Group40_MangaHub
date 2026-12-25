@@ -80,6 +80,13 @@ Three independent processes must be started. Open three terminals at the project
 
 ---
 
+### Admin Chapter Release
+
+get token:
+curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d "{\"username\":\"alice\",\"password\":\"123\"}"
+
+notify using token
+
 
 ## 4. Ports and Configuration
 
