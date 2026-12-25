@@ -80,6 +80,7 @@ Three independent processes must be started. Open three terminals at the project
 
 ---
 
+
 ## 4. Ports and Configuration
 
 All values can be overridden with environment variables (see configs/.env.example):
