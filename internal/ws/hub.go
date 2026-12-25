@@ -115,6 +115,15 @@ func (h *Hub) ReadPump(c *Client) {
 		if err := json.Unmarshal(data, &msg); err != nil {
 			continue
 		}
+
+		// If it's a join packet: only join the room, do not broadcast
+		if msg.Type == "join" {
+			if msg.Room != "" {
+				h.JoinRoom(c, msg.Room)
+			}
+			continue
+		}
+
 		if msg.Room != "" && msg.Room != c.Room {
 			h.JoinRoom(c, msg.Room)
 		}
