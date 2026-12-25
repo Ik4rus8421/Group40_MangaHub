@@ -15,12 +15,12 @@ type NewChapterEvent struct {
 
 type Notifier struct {
 	mu          sync.RWMutex
-	subscribers map[string]*net.UDPAddr // key: "userID:mangaID" or "userID:*"
+	subscribers map[string]map[string]*net.UDPAddr // key -> addrString -> addr
 }
 
 func NewNotifier() *Notifier {
 	return &Notifier{
-		subscribers: make(map[string]*net.UDPAddr),
+		subscribers: make(map[string]map[string]*net.UDPAddr),
 	}
 }
 
@@ -35,20 +35,29 @@ func (n *Notifier) HandlePacket(packet []byte, addr *net.UDPAddr) {
 		return
 	}
 
-	key := ""
 	switch msg.Type {
 	case "subscribe":
-		key = keyFor(msg.UserID, msg.MangaID)
+		key := keyFor(msg.UserID, msg.MangaID)
 		n.mu.Lock()
-		n.subscribers[key] = addr
+		if n.subscribers[key] == nil {
+			n.subscribers[key] = make(map[string]*net.UDPAddr)
+		}
+		n.subscribers[key][addr.String()] = addr
 		n.mu.Unlock()
 		log.Printf("UDP subscribed: %s at %s", key, addr.String())
+
 	case "unsubscribe":
-		key = keyFor(msg.UserID, msg.MangaID)
+		key := keyFor(msg.UserID, msg.MangaID)
 		n.mu.Lock()
-		delete(n.subscribers, key)
+		if m := n.subscribers[key]; m != nil {
+			delete(m, addr.String())
+			if len(m) == 0 {
+				delete(n.subscribers, key)
+			}
+		}
 		n.mu.Unlock()
-		log.Printf("UDP unsubscribed: %s", key)
+		log.Printf("UDP unsubscribed: %s at %s", key, addr.String())
+
 	default:
 		log.Printf("UDP unknown type: %s", msg.Type)
 	}
@@ -61,8 +70,6 @@ func keyFor(userID int64, mangaID string) string {
 	return mangaID
 }
 
-// BroadcastNewChapter sends notifications to all subscribers watching mangaID
-// or subscribers registered to receive all notifications ("all").
 func (n *Notifier) BroadcastNewChapter(mangaID string, chapter int32, conn *net.UDPConn) {
 	event := NewChapterEvent{
 		Type:    "new_chapter",
@@ -72,16 +79,20 @@ func (n *Notifier) BroadcastNewChapter(mangaID string, chapter int32, conn *net.
 	payload, _ := json.Marshal(event)
 
 	n.mu.RLock()
-	targets := make(map[*net.UDPAddr]bool)
-	if addr, ok := n.subscribers[mangaID]; ok {
-		targets[addr] = true
+	targets := make(map[string]*net.UDPAddr)
+	if m := n.subscribers[mangaID]; m != nil {
+		for k, v := range m {
+			targets[k] = v
+		}
 	}
-	if addr, ok := n.subscribers["all"]; ok {
-		targets[addr] = true
+	if m := n.subscribers["all"]; m != nil {
+		for k, v := range m {
+			targets[k] = v
+		}
 	}
 	n.mu.RUnlock()
 
-	for addr := range targets {
+	for _, addr := range targets {
 		if _, err := conn.WriteToUDP(payload, addr); err != nil {
 			log.Printf("UDP send error to %s: %v", addr.String(), err)
 		}
