@@ -38,7 +38,6 @@ var (
 
 	selectedMangaID string
 
-	// Hàm refresh Library dùng toàn cục để gọi khi chuyển trang
 	libraryRefreshFunc func()
 )
 
@@ -350,14 +349,21 @@ func buildChatPage() tview.Primitive {
 	roomInput := tview.NewInputField().SetLabel("Room: ").SetText("general")
 	msgInput := tview.NewInputField().SetLabel("Message: ")
 
-	// Khi bấm Enter ở ô Room -> nhảy xuống ô Message
+	// Enter ở ô Room -> gửi join phòng và chuyển xuống ô Message
 	roomInput.SetDoneFunc(func(key tcell.Key) {
 		if key == tcell.KeyEnter {
+			room := roomInput.GetText()
+			if wsConn != nil && room != "" {
+				payload, _ := json.Marshal(map[string]string{
+					"type": "join", "room": room, "text": "",
+				})
+				_ = wsConn.WriteMessage(websocket.TextMessage, payload)
+			}
 			app.SetFocus(msgInput)
 		}
 	})
 
-	// Khi bấm Enter ở ô Message -> gửi tin nhắn, rồi giữ focus ở Message
+	// Enter ở ô Message -> gửi tin nhắn
 	msgInput.SetDoneFunc(func(key tcell.Key) {
 		if key != tcell.KeyEnter {
 			return
@@ -391,7 +397,6 @@ func buildChatPage() tview.Primitive {
 
 	root.SetBorder(true).SetTitle(" Discussion Room (Esc to back) ")
 
-	// Bắt phím Esc ở cấp root để về menu
 	root.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Key() == tcell.KeyEscape {
 			pages.SwitchToPage("main")
@@ -400,9 +405,7 @@ func buildChatPage() tview.Primitive {
 		return event
 	})
 
-	// Đặt focus mặc định vào ô Message khi vào trang Chat
 	app.SetFocus(msgInput)
-
 	return root
 }
 
@@ -486,6 +489,13 @@ func startNetworkListeners() {
 			return
 		}
 		wsConn = conn
+
+		// Tự động join phòng mặc định "general" ngay khi kết nối
+		joinPayload, _ := json.Marshal(map[string]string{
+			"type": "join", "room": "general", "text": "",
+		})
+		_ = conn.WriteMessage(websocket.TextMessage, joinPayload)
+
 		for {
 			_, data, err := conn.ReadMessage()
 			if err != nil {
@@ -535,7 +545,7 @@ func httpPost(path string, payload interface{}, bearer string) (map[string]inter
 	return out, nil
 }
 
-func httpGet(path, bearer string) (map[string]interface{}, error) {
+func httpGet(path string, bearer string) (map[string]interface{}, error) {
 	req, _ := http.NewRequest("GET", httpBaseURL+path, nil)
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
