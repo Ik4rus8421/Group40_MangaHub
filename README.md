@@ -88,6 +88,9 @@ curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/
 notify using token
 curl -X POST http://localhost:8080/api/admin/manga/one-piece/release -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJ1c2VybmFtZSI6ImFsaWNlIiwiZXhwIjoxNzk4MjU5NzkzLCJpYXQiOjE3OTgxNzMzOTN9.KWoyEQ84XVIxiE-UzuxFWy_9aFaSf9Oz914VnMd9dQo" -H "Content-Type: application/json" -d "{\"total_chapters\":1101}"
 
+notify without token
+curl -i -X POST http://localhost:8080/api/admin/manga/one-piece/release -H "Content-Type: application/json" -d "{\"total_chapters\":1101}"
+
 ## 4. Ports and Configuration
 
 All values can be overridden with environment variables (see configs/.env.example):
