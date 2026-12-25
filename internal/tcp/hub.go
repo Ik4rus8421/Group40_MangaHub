@@ -37,7 +37,7 @@ func NewHub() *Hub {
 func (h *Hub) HandleConnection(conn net.Conn) {
 	defer conn.Close()
 
-	// Client gửi dòng đầu tiên để xác thực: {"user_id":1,"username":"alice"}
+	// The client sends the first line for authentication: {"user_id":1,"username":"alice"}
 	scanner := bufio.NewScanner(conn)
 	if !scanner.Scan() {
 		return
@@ -64,7 +64,7 @@ func (h *Hub) HandleConnection(conn net.Conn) {
 
 	log.Printf("TCP client connected: user_id=%d username=%s", authMsg.UserID, authMsg.Username)
 
-	// Giữ kết nối mở cho đến khi client ngắt
+	// Keep the connection open until the client disconnects
 	buf := make([]byte, 1024)
 	for {
 		if _, err := conn.Read(buf); err != nil {
