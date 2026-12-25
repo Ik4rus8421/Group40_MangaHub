@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MangaHub Web</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; max-width: 900px; }
+    section { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ccc; border-radius: 8px; }
+    input, button { padding: 0.5rem; margin: 0.25rem; }
+    #chat { height: 220px; overflow-y: auto; border: 1px solid #ddd; padding: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>MangaHub Web Client</h1>
+
+  <section id="auth">
+    <h2>Login / Register</h2>
+    <input id="username" placeholder="Username">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="register()">Register</button>
+    <button onclick="login()">Login</button>
+    <p id="authStatus"></p>
+  </section>
+
+  <section id="search">
+    <h2>Search Manga</h2>
+    <input id="query" placeholder="Search title">
+    <button onclick="searchManga()">Search</button>
+    <ul id="results"></ul>
+  </section>
+
+  <section id="library">
+    <h2>My Library</h2>
+    <button onclick="loadLibrary()">Refresh</button>
+    <ul id="libraryList"></ul>
+  </section>
+
+  <section id="chatSection">
+    <h2>Live Chat</h2>
+    <input id="room" value="general" placeholder="Room">
+    <button onclick="joinRoom()">Join Room</button>
+    <div id="chat"></div>
+    <input id="msg" placeholder="Message">
+    <button onclick="sendChat()">Send</button>
+  </section>
+
+  <script>
+    let token = localStorage.getItem("token") || "";
+    let ws = null;
+
+    async function api(path, method, body) {
+      const res = await fetch(path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { "Authorization": "Bearer " + token } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(text);
+      return text ? JSON.parse(text) : {};
+    }
+
+    async function register() {
+      try {
+        await api("/api/auth/register", "POST", {
+          username: username.value, password: password.value
+        });
+        authStatus.textContent = "Registered. Please login.";
+      } catch (e) { authStatus.textContent = "Register failed: " + e.message; }
+    }
+
+    async function login() {
+      try {
+        const data = await api("/api/auth/login", "POST", {
+          username: username.value, password: password.value
+        });
+        token = data.token;
+        localStorage.setItem("token", token);
+        authStatus.textContent = "Logged in as " + data.username;
+        connectWS();
+      } catch (e) { authStatus.textContent = "Login failed: " + e.message; }
+    }
+
+    async function searchManga() {
+      try {
+        const data = await api("/api/manga?q=" + encodeURIComponent(query.value), "GET");
+        results.innerHTML = "";
+        (data.results || []).forEach(m => {
+          const li = document.createElement("li");
+          li.textContent = m.title + " — " + m.author + " (" + m.total_chapters + " chapters) ";
+          const btn = document.createElement("button");
+          btn.textContent = "Add";
+          btn.onclick = () => addToLibrary(m.id);
+          li.appendChild(btn);
+          results.appendChild(li);
+        });
+      } catch (e) { alert("Search failed: " + e.message); }
+    }
+
+    async function addToLibrary(mangaId) {
+      try {
+        await api("/api/library", "POST", { manga_id: mangaId, status: "reading" });
+        alert("Added " + mangaId);
+      } catch (e) { alert("Add failed: " + e.message); }
+    }
+
+    async function loadLibrary() {
+      try {
+        const data = await api("/api/library", "GET");
+        libraryList.innerHTML = "";
+        (data.library || []).forEach(item => {
+          const li = document.createElement("li");
+          li.textContent = item.manga_id + " — Ch." + item.current_chapter + " (v" + item.version + ") ";
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.placeholder = "New chapter";
+          const btn = document.createElement("button");
+          btn.textContent = "Update";
+          btn.onclick = async () => {
+            try {
+              await api("/api/library/" + item.manga_id + "/progress", "PUT", {
+                current_chapter: parseInt(inp.value, 10)
+              });
+              loadLibrary();
+            } catch (e) { alert("Update failed: " + e.message); }
+          };
+          li.appendChild(inp);
+          li.appendChild(btn);
+          libraryList.appendChild(li);
+        });
+      } catch (e) { alert("Load library failed: " + e.message); }
+    }
+
+    function connectWS() {
+      if (ws) ws.close();
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws?token=${token}`);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: "join", room: room.value, text: "" }));
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          const div = document.createElement("div");
+          div.textContent = (msg.user || "system") + ": " + (msg.text || "");
+          chat.appendChild(div);
+          chat.scrollTop = chat.scrollHeight;
+        } catch {}
+      };
+    }
+
+    function joinRoom() {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: "join", room: room.value, text: "" }));
+      }
+    }
+
+    function sendChat() {
+      if (ws && ws.readyState === 1 && msg.value.trim()) {
+        ws.send(JSON.stringify({ type: "chat", room: room.value, text: msg.value.trim() }));
+        msg.value = "";
+      }
+    }
+  </script>
+</body>
+</html>
