@@ -9,6 +9,8 @@
     section { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ccc; border-radius: 8px; }
     input, button { padding: 0.5rem; margin: 0.25rem; }
     #chat { height: 220px; overflow-y: auto; border: 1px solid #ddd; padding: 0.5rem; }
+    #detailBox { white-space: pre-wrap; }
+    .status { font-size: 0.9rem; color: #333; }
   </style>
 </head>
 <body>
@@ -20,29 +22,37 @@
     <input id="password" type="password" placeholder="Password">
     <button onclick="register()">Register</button>
     <button onclick="login()">Login</button>
-    <p id="authStatus"></p>
+    <p id="authStatus" class="status"></p>
   </section>
 
   <section id="search">
-    <h2>Search Manga</h2>
+    <h2>Search Manga (HTTP → gRPC)</h2>
     <input id="query" placeholder="Search title">
     <button onclick="searchManga()">Search</button>
     <ul id="results"></ul>
+    <h3>Details</h3>
+    <div id="detailBox">Select a manga from search results.</div>
   </section>
 
   <section id="library">
     <h2>My Library</h2>
     <button onclick="loadLibrary()">Refresh</button>
     <ul id="libraryList"></ul>
+    <p id="libraryStatus" class="status"></p>
   </section>
 
   <section id="chatSection">
-    <h2>Live Chat</h2>
+    <h2>Live Chat (WebSocket)</h2>
     <input id="room" value="general" placeholder="Room">
     <button onclick="joinRoom()">Join Room</button>
     <div id="chat"></div>
     <input id="msg" placeholder="Message">
     <button onclick="sendChat()">Send</button>
+  </section>
+
+  <section id="statusSection">
+    <h2>Status</h2>
+    <p id="statusText" class="status">Disconnected</p>
   </section>
 
   <script>
@@ -79,7 +89,8 @@
         });
         token = data.token;
         localStorage.setItem("token", token);
-        authStatus.textContent = "Logged in as " + data.username;
+        authStatus.textContent = "Logged in as " + data.username + " (ID: " + data.user_id + ")";
+        statusText.textContent = "Logged in as " + data.username;
         connectWS();
       } catch (e) { authStatus.textContent = "Login failed: " + e.message; }
     }
@@ -91,19 +102,41 @@
         (data.results || []).forEach(m => {
           const li = document.createElement("li");
           li.textContent = m.title + " — " + m.author + " (" + m.total_chapters + " chapters) ";
-          const btn = document.createElement("button");
-          btn.textContent = "Add";
-          btn.onclick = () => addToLibrary(m.id);
-          li.appendChild(btn);
+          const btnDetail = document.createElement("button");
+          btnDetail.textContent = "Details";
+          btnDetail.onclick = () => showMangaDetails(m.id);
+          const btnAdd = document.createElement("button");
+          btnAdd.textContent = "Add";
+          btnAdd.onclick = () => addToLibrary(m.id);
+          li.appendChild(btnDetail);
+          li.appendChild(btnAdd);
           results.appendChild(li);
         });
+        if ((data.results || []).length === 0) {
+          detailBox.textContent = "No results found.";
+        }
       } catch (e) { alert("Search failed: " + e.message); }
+    }
+
+    async function showMangaDetails(id) {
+      try {
+        const m = await api("/api/manga/" + encodeURIComponent(id), "GET");
+        detailBox.innerHTML = `
+          <p><b>ID:</b> ${m.id}</p>
+          <p><b>Title:</b> ${m.title}</p>
+          <p><b>Author:</b> ${m.author}</p>
+          <p><b>Genres:</b> ${(m.genres || []).join(", ")}</p>
+          <p><b>Status:</b> ${m.status}</p>
+          <p><b>Total chapters:</b> ${m.total_chapters}</p>
+          <p><b>Description:</b> ${m.description}</p>
+        `;
+      } catch (e) { detailBox.textContent = "Load details failed: " + e.message; }
     }
 
     async function addToLibrary(mangaId) {
       try {
         await api("/api/library", "POST", { manga_id: mangaId, status: "reading" });
-        alert("Added " + mangaId);
+        detailBox.textContent = "Added " + mangaId + " to library!";
       } catch (e) { alert("Add failed: " + e.message); }
     }
 
@@ -124,6 +157,7 @@
               await api("/api/library/" + item.manga_id + "/progress", "PUT", {
                 current_chapter: parseInt(inp.value, 10)
               });
+              statusText.textContent = "Updated " + item.manga_id + " to Ch." + inp.value;
               loadLibrary();
             } catch (e) { alert("Update failed: " + e.message); }
           };
@@ -131,7 +165,8 @@
           li.appendChild(btn);
           libraryList.appendChild(li);
         });
-      } catch (e) { alert("Load library failed: " + e.message); }
+        libraryStatus.textContent = "Loaded " + (data.library || []).length + " item(s).";
+      } catch (e) { libraryStatus.textContent = "Load library failed: " + e.message; }
     }
 
     function connectWS() {
@@ -139,11 +174,15 @@
       const proto = location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(`${proto}://${location.host}/ws?token=${token}`);
       ws.onopen = () => {
-        ws.send(JSON.stringify({ type: "join", room: room.value, text: "" }));
+        // Tự động join phòng mặc định "general", tương ứng TUI
+        ws.send(JSON.stringify({ type: "join", room: "general", text: "" }));
       };
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
+          if (msg.type === "new_chapter") {
+            statusText.textContent = "New Chapter! " + msg.manga_id + " -> Ch." + msg.chapter;
+          }
           const div = document.createElement("div");
           div.textContent = (msg.user || "system") + ": " + (msg.text || "");
           chat.appendChild(div);
@@ -155,6 +194,7 @@
     function joinRoom() {
       if (ws && ws.readyState === 1) {
         ws.send(JSON.stringify({ type: "join", room: room.value, text: "" }));
+        statusText.textContent = "Joined room: " + room.value;
       }
     }
 
